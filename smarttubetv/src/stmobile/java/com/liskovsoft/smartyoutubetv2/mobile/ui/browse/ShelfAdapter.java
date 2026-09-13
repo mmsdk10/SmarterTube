@@ -20,7 +20,7 @@ import java.util.List;
  * Vertical list of shelves. Each shelf is a titled, horizontally-scrolling row of video
  * cards — used for ROW-type sections such as Home, Trending and Music, and for the
  * native Channel screen.
- *
+ * <p>
  * Per-shelf horizontal pagination is opt-in: when a non-null {@link OnShelfScrollEnd}
  * is supplied, each shelf fires the callback with its current last video as the user
  * nears the right edge — letting the host fragment call {@code presenter.onScrollEnd}.
@@ -42,11 +42,6 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
     // (the cards' raw Video objects sometimes lose it on Home's mixed-source shelves).
     private final List<VideoGroup> mGroups = new ArrayList<>();
     private final RecyclerView.RecycledViewPool mPool = new RecyclerView.RecycledViewPool();
-
-    public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
-                        VideoCardAdapter.OnVideoAction longClick) {
-        this(cardWidth, click, longClick, null);
-    }
 
     public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
                         VideoCardAdapter.OnVideoAction longClick, OnShelfScrollEnd scrollEnd) {
@@ -96,11 +91,14 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
     }
 
     public void clear() {
+        int count = mAdapters.size();
         mIds.clear();
         mTitles.clear();
         mAdapters.clear();
         mGroups.clear();
-        notifyDataSetChanged();
+        if (count > 0) {
+            notifyItemRangeRemoved(0, count);
+        }
     }
 
     @Override
@@ -129,7 +127,7 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
         holder.list.setAdapter(mAdapters.get(position));
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         final TextView title;
         final RecyclerView list;
 

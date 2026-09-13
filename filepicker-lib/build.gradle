@@ -1,9 +1,9 @@
 apply from: gradle.ext.sharedModulesConstants
 apply plugin: 'com.android.library'
 
-task sourceJar(type: Jar) {
+tasks.register('sourceJar', Jar) {
     from android.sourceSets.main.java.srcDirs
-    classifier 'sources'
+    archiveClassifier.set('sources')
 }
 
 android {
@@ -12,8 +12,6 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion
         targetSdkVersion project.properties.targetSdkVersion
-        versionCode 19
-        versionName '3.0.1'
     }
     buildTypes {
         release {
@@ -25,6 +23,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    namespace 'arte.programar.materialfile'
 }
 
 dependencies {

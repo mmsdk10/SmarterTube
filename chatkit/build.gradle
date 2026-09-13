@@ -8,8 +8,6 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion
         targetSdkVersion project.properties.targetSdkVersion
-        versionCode 1
-        versionName '0.4.1'
         consumerProguardFiles 'proguard.txt'
     }
     android {
@@ -22,6 +20,7 @@ android {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+    namespace 'com.stfalcon.chatkit'
 }
 
 dependencies {

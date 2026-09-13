@@ -21,11 +21,11 @@ import java.util.List;
  * tabs — each page is a vertical 2-column grid of one group's videos (the same grid the
  * Channel-uploads screen uses). Upstream already delivers the channel's content tabs
  * (Videos / Shorts / Live / Playlists …) as separate groups, so a tab is simply a group.
- *
+ * <p>
  * State is held here, keyed by group id — mirroring
  * {@link com.liskovsoft.smartyoutubetv2.mobile.ui.browse.ShelfAdapter} — so the host
  * fragment can route the presenter's per-group continuations straight to the right page
- * without resorting to child fragments. A {@link TabLayoutMediator}-style title lookup is
+ * without resorting to child fragments. A Material tab-mediator-style title lookup is
  * exposed via {@link #getTitle(int)}.
  */
 public class ChannelTabsAdapter extends RecyclerView.Adapter<ChannelTabsAdapter.ViewHolder> {
@@ -95,11 +95,14 @@ public class ChannelTabsAdapter extends RecyclerView.Adapter<ChannelTabsAdapter.
     }
 
     public void clear() {
+        int count = mAdapters.size();
         mIds.clear();
         mTitles.clear();
         mAdapters.clear();
         mGroups.clear();
-        notifyDataSetChanged();
+        if (count > 0) {
+            notifyItemRangeRemoved(0, count);
+        }
     }
 
     @Override
@@ -126,7 +129,7 @@ public class ChannelTabsAdapter extends RecyclerView.Adapter<ChannelTabsAdapter.
         holder.grid.setAdapter(mAdapters.get(position));
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         final RecyclerView grid;
 
         ViewHolder(View itemView) {

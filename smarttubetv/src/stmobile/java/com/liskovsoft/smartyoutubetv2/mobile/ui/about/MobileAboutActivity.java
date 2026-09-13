@@ -18,7 +18,7 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
  * the stmobile flavor block in build.gradle, NOT upstream defaultConfig), and explicit
  * credit + links to upstream SmartTube and this fork. This is the in-app "this is a
  * fork, not original code" disclosure.
- *
+
  * "Check for updates" does a real, scheme-aware check against the fork's GitHub releases
  * (see {@link MobileUpdateChecker}): it parses the SmarterTube version out of each release
  * tag, honours the release channel, and picks the APK for this device's ABI — rather than

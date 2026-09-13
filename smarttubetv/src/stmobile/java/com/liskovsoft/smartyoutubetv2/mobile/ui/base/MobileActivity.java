@@ -15,11 +15,11 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
 
 /**
  * Base for phone (stmobile) activities.
- *
+ * <p>
  * Applies the AppCompat phone theme instead of MotherActivity's Leanback TV theme, and
  * restores the device's true display density (MotherActivity scales density for 10-foot
  * TV layouts, which makes everything tiny on a phone).
- *
+ * <p>
  * Also forces the activity's {@link Configuration} uiMode bits to match the in-app
  * Theme pref. MotherActivity extends {@link androidx.fragment.app.FragmentActivity}
  * (not AppCompatActivity), so {@code AppCompatDelegate.setDefaultNightMode} does NOT
@@ -67,7 +67,7 @@ public abstract class MobileActivity extends MotherActivity {
      * the manifest - the right default on a phone. On a tablet (smallestWidth >= 600dp)
      * we want them to rotate so the {@code values-sw600dp-land} resources (4-column grids)
      * can apply. A runtime {@code setRequestedOrientation} overrides the manifest lock.
-     *
+     * <p>
      * Guarded on the activity actually being portrait-locked, so activities that opt into
      * {@code screenOrientation="behind"} (the settings dialog, playback) keep their own
      * orientation behaviour untouched.
@@ -108,6 +108,7 @@ public abstract class MobileActivity extends MotherActivity {
         setTheme(R.style.Theme_SmarterTube_Mobile);
     }
 
+    @SuppressWarnings("deprecation") // Undo MotherActivity's legacy TV DisplayMetrics override.
     protected void restoreRealDensity() {
         DisplayMetrics real = Resources.getSystem().getDisplayMetrics();
         DisplayMetrics dm = getResources().getDisplayMetrics();

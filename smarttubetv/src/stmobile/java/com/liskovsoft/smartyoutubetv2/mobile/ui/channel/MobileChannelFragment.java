@@ -10,6 +10,7 @@ import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.core.content.ContextCompat;
 import androidx.fragment.app.Fragment;
 import androidx.recyclerview.widget.RecyclerView;
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
@@ -21,7 +22,6 @@ import com.google.android.material.tabs.TabLayout;
 import com.google.android.material.tabs.TabLayoutMediator;
 import com.liskovsoft.mediaserviceinterfaces.MediaItemService;
 import java.util.List;
-import com.liskovsoft.mediaserviceinterfaces.ServiceManager;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItemMetadata;
 import com.liskovsoft.mediaserviceinterfaces.data.NotificationState;
 import com.liskovsoft.sharedutils.helpers.MessageHelpers;
@@ -42,7 +42,7 @@ import io.reactivex.disposables.Disposable;
  * Native portrait Channel screen. Implements {@link ChannelView} and is driven by the
  * existing {@link ChannelPresenter} unchanged — group loading, video clicks, sort options
  * and the menu dialog all flow through the presenter.
- *
+ * <p>
  * Each content group the presenter emits (Videos / Shorts / Live / Playlists …) becomes a
  * tab: a {@link ViewPager2} page showing that group as a 2-column grid, with a Material
  * {@link TabLayout} strip linked by {@link TabLayoutMediator}. Per-tab pagination routes
@@ -55,7 +55,6 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
     private TabLayoutMediator mTabsMediator;
     private SwipeRefreshLayout mSwipeRefresh;
     private ProgressBar mProgressBar;
-    private TextView mTitleView;
     private ChannelTabsAdapter mTabsAdapter;
     private boolean mSwipeRefreshing;
     private TextView mSubscribeButton;
@@ -85,9 +84,9 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
         mTabs = view.findViewById(R.id.channel_tabs);
         mSwipeRefresh = view.findViewById(R.id.swipe_refresh);
         mProgressBar = view.findViewById(R.id.progress_bar);
-        mTitleView = view.findViewById(R.id.channel_title);
+        TextView titleView = view.findViewById(R.id.channel_title);
         mSubscribeButton = view.findViewById(R.id.btn_subscribe);
-        mBellButton = (ImageView) view.findViewById(R.id.btn_bell);
+        mBellButton = view.findViewById(R.id.btn_bell);
         mHeaderView = view.findViewById(R.id.channel_header);
         mAvatarView = view.findViewById(R.id.channel_avatar);
         mSubsHeaderView = view.findViewById(R.id.channel_subs);
@@ -160,7 +159,7 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
 
         Video channel = mPresenter.getChannel();
         if (channel != null && channel.getTitle() != null) {
-            mTitleView.setText(channel.getTitle());
+            titleView.setText(channel.getTitle());
         }
 
         setupSubscribeButton(channel);
@@ -170,7 +169,7 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
 
     /**
      * Wires the title-bar Subscribe pill. Shown only when a channel id is resolvable.
-     *
+     * <p>
      * The initial label is a provisional guess from the channel {@link Video} (same heuristic as
      * the video long-press menu). A pure-channel item carries no videoId, so its true state isn't
      * known up front — once the channel's video shelves arrive we load metadata for the first
@@ -213,7 +212,7 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
                 mSubscribed ? R.drawable.bg_subscribe_pill_active : R.drawable.bg_subscribe_pill);
         mSubscribeButton.setPadding(left, top, right, bottom);
 
-        mSubscribeButton.setTextColor(getResources().getColor(
+        mSubscribeButton.setTextColor(ContextCompat.getColor(mSubscribeButton.getContext(),
                 mSubscribed ? R.color.mobile_text_secondary : R.color.brand_accent_on));
     }
 
@@ -399,8 +398,10 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
         }
         switch (group.getAction()) {
             case VideoGroup.ACTION_REPLACE:
-                // Some flows (sort change, in-channel search) emit a replace; wipe the tabs
-                // before appending. A "replace" carrying a single group ends up as one tab.
+                /*
+                 Some flows (sort change, in-channel search) emit a replacement; wipe the tabs
+                 before appending. A "replace" carrying a single group ends up as one tab.
+                */
                 mTabsAdapter.clear();
                 if (!group.isEmpty()) {
                     mTabsAdapter.appendGroup(group);

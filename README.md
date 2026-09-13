@@ -10,17 +10,15 @@ It is a fork of [SmartTube](https://github.com/yuliskov/SmartTube) by yuliskov. 
 >
 > Earlier `31.xx-mobile-1.x` builds were published as full `1.x` releases too early. SmarterTube is now reset to a beta line with a clearer version scheme — see [Versioning & releases](#versioning--releases).
 
-<p align="center">
-  <img src="images/phone_browse.png" width="260" alt="Browsing music charts and trending videos"/>
-  &nbsp;&nbsp;&nbsp;
-  <img src="images/phone_search.png" width="260" alt="Search with voice button and results grid"/>
-  &nbsp;&nbsp;&nbsp;
-  <img src="images/phone_drawer.png" width="260" alt="Navigation drawer"/>
-</p>
+<div style="text-align: center;">
+  <img src="images/phone_browse_preview.png" alt="Browsing music charts and trending videos" />
+  <img src="images/phone_search_preview.png" alt="Search with voice button and results grid" />
+  <img src="images/phone_drawer_preview.png" alt="Navigation drawer" />
+</div>
 
-<p align="center">
-  <img src="images/phone_player.png" width="640" alt="Video player with SponsorBlock, Return YouTube Dislike, and up to 1080/60"/>
-</p>
+<div style="text-align: center;">
+  <img src="images/phone_player_preview.png" alt="Video player with SponsorBlock, Return YouTube Dislike, and up to 1080/60" />
+</div>
 
 ---
 
@@ -53,11 +51,11 @@ Full policy: [docs/VERSIONING.md](docs/VERSIONING.md) · [docs/RELEASE_PROCESS.m
 
 Upstream SmartTube is built for Android TV — a leanback, 10-foot, D-pad interface. Phones and tablets need touch-native navigation instead. SmarterTube adds that UI while preserving upstream compatibility, so engine and feature updates keep flowing in from SmartTube.
 
-| Project | Approach |
-|---|---|
-| SmartTube (upstream) | Android TV / leanback (10-foot) UI |
+| Project                 | Approach                                           |
+|-------------------------|----------------------------------------------------|
+| SmartTube (upstream)    | Android TV / leanback (10-foot) UI                 |
 | SmarterTube (this fork) | Native phone/tablet touch UI on SmartTube's engine |
-| App-patching tools | Patch or modify the official YouTube app itself |
+| App-patching tools      | Patch or modify the official YouTube app itself    |
 
 ---
 
@@ -67,12 +65,12 @@ Upstream SmartTube is built for Android TV — a leanback, 10-foot, D-pad interf
 
 Pick the APK for your device:
 
-| ABI | Who needs it |
-|---|---|
-| `arm64-v8a` | Most Android phones made after 2016 |
-| `armeabi-v7a` | Older 32-bit devices |
-| `x86` | Emulators |
-| `universal` | Everything — larger file |
+| ABI           | Who needs it                        |
+|---------------|-------------------------------------|
+| `arm64-v8a`   | Most Android phones made after 2016 |
+| `armeabi-v7a` | Older 32-bit devices                |
+| `x86`         | Emulators                           |
+| `universal`   | Everything — larger file            |
 
 SmarterTube installs as `com.codesculptor.smartertube` and is **co-installable** with the upstream SmartTube TV build (`app.smarttube`). They do not conflict.
 

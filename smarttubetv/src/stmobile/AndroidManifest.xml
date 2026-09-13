@@ -11,8 +11,7 @@
     straight to it (clearing itself off the top); the rest are singleTop and stack within it.
 -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-          xmlns:tools="http://schemas.android.com/tools"
-          package="com.liskovsoft.smartyoutubetv2.tv">
+          xmlns:tools="http://schemas.android.com/tools">
 
     <!-- Make the app installable on non-TV (phone/tablet) devices -->
     <uses-feature

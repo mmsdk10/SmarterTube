@@ -3,10 +3,18 @@ apply plugin: 'kotlin-android'
 apply plugin: 'com.android.library'
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     // FIX: Default interface methods are only supported starting with Android N (--min-api 24)
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
+    }
+
+    kotlinOptions {
+        jvmTarget = '1.8'
     }
 
     compileSdkVersion project.properties.compileSdkVersion
@@ -16,8 +24,6 @@ android {
     defaultConfig {
         minSdkVersion project.properties.minSdkVersion
         targetSdkVersion project.properties.targetSdkVersion
-        versionCode 10
-        versionName "1.0"
 
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles 'consumer-rules.pro'
@@ -54,6 +60,7 @@ android {
             matchingFallbacks = ['ststable']
         }
     }
+    namespace 'com.liskovsoft.smartyoutubetv2.common'
 }
 
 dependencies {

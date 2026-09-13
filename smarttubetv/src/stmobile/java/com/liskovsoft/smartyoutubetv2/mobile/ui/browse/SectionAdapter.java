@@ -34,18 +34,27 @@ class SectionAdapter extends RecyclerView.Adapter<SectionAdapter.ViewHolder> {
     }
 
     void add(int index, BrowseSection section) {
+        int previousIndex = -1;
         for (int i = 0; i < mSections.size(); i++) {
             if (mSections.get(i).getId() == section.getId()) {
                 mSections.remove(i);
+                previousIndex = i;
                 break;
             }
         }
+        if (previousIndex >= 0) {
+            notifyItemRemoved(previousIndex);
+        }
+
+        int insertedIndex;
         if (index < 0 || index > mSections.size()) {
             mSections.add(section);
+            insertedIndex = mSections.size() - 1;
         } else {
             mSections.add(index, section);
+            insertedIndex = index;
         }
-        notifyDataSetChanged();
+        notifyItemInserted(insertedIndex);
     }
 
     void remove(BrowseSection section) {
@@ -55,15 +64,18 @@ class SectionAdapter extends RecyclerView.Adapter<SectionAdapter.ViewHolder> {
         for (int i = 0; i < mSections.size(); i++) {
             if (mSections.get(i).getId() == section.getId()) {
                 mSections.remove(i);
-                notifyDataSetChanged();
+                notifyItemRemoved(i);
                 return;
             }
         }
     }
 
     void clear() {
+        int count = mSections.size();
         mSections.clear();
-        notifyDataSetChanged();
+        if (count > 0) {
+            notifyItemRangeRemoved(0, count);
+        }
     }
 
     BrowseSection getItem(int index) {
@@ -83,8 +95,30 @@ class SectionAdapter extends RecyclerView.Adapter<SectionAdapter.ViewHolder> {
     }
 
     void setSelected(BrowseSection section) {
-        mSelectedId = section != null ? section.getId() : -1;
-        notifyDataSetChanged();
+        int previousId = mSelectedId;
+        int selectedId = section != null ? section.getId() : -1;
+        if (previousId == selectedId) {
+            return;
+        }
+
+        mSelectedId = selectedId;
+        int previousIndex = indexOfId(previousId);
+        int selectedIndex = indexOfId(selectedId);
+        if (previousIndex >= 0) {
+            notifyItemChanged(previousIndex);
+        }
+        if (selectedIndex >= 0) {
+            notifyItemChanged(selectedIndex);
+        }
+    }
+
+    private int indexOfId(int id) {
+        for (int i = 0; i < mSections.size(); i++) {
+            if (mSections.get(i).getId() == id) {
+                return i;
+            }
+        }
+        return -1;
     }
 
     @Override

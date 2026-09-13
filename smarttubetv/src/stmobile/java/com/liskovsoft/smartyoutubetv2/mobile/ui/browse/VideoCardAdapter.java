@@ -19,7 +19,7 @@ import java.util.List;
 /**
  * Flat list of video cards. Used both for grid sections and (horizontally) inside shelves.
  * The card width is fixed per adapter; the thumbnail keeps a 16:9 ratio.
- *
+ * <p>
  * Public so the phone Search screen ({@code mobile.ui.search}) can reuse the same card.
  */
 public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.ViewHolder> {
@@ -47,16 +47,26 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
     public void setCardWidth(int cardWidth) {
         if (mCardWidth != cardWidth) {
             mCardWidth = cardWidth;
-            notifyDataSetChanged();
+            notifyItemRangeChanged(0, mVideos.size());
         }
     }
 
     public void setVideos(List<Video> videos) {
+        int oldCount = mVideos.size();
+        int newCount = videos != null ? videos.size() : 0;
         mVideos.clear();
         if (videos != null) {
             mVideos.addAll(videos);
         }
-        notifyDataSetChanged();
+        int sharedCount = Math.min(oldCount, newCount);
+        if (sharedCount > 0) {
+            notifyItemRangeChanged(0, sharedCount);
+        }
+        if (oldCount > newCount) {
+            notifyItemRangeRemoved(newCount, oldCount - newCount);
+        } else if (newCount > oldCount) {
+            notifyItemRangeInserted(oldCount, newCount - oldCount);
+        }
     }
 
     /**
@@ -75,13 +85,22 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
     }
 
     public void clear() {
+        int count = mVideos.size();
         mVideos.clear();
-        notifyDataSetChanged();
+        if (count > 0) {
+            notifyItemRangeRemoved(0, count);
+        }
     }
 
     public void remove(List<Video> videos) {
-        if (videos != null && mVideos.removeAll(videos)) {
-            notifyDataSetChanged();
+        if (videos == null || videos.isEmpty()) {
+            return;
+        }
+        for (int i = mVideos.size() - 1; i >= 0; i--) {
+            if (videos.contains(mVideos.get(i))) {
+                mVideos.remove(i);
+                notifyItemRemoved(i);
+            }
         }
     }
 
@@ -150,7 +169,7 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         });
     }
 
-    static class ViewHolder extends RecyclerView.ViewHolder {
+    public static class ViewHolder extends RecyclerView.ViewHolder {
         final View thumbFrame;
         final ImageView thumb;
         final TextView duration;

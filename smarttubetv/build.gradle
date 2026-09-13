@@ -41,6 +41,10 @@ if (new File("${projectDir}/google-services.json").exists() && (getGradle().getS
 }
 
 android {
+    buildFeatures {
+        buildConfig = true
+    }
+
     // FIX: Default interface methods are only supported starting with Android N (--min-api 24)
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
@@ -198,13 +202,16 @@ android {
             // Renamed from the legacy app.smarttube.mobile in the 2026-06 beta — a one-time
             // clean break (the old id does NOT upgrade in place; see docs/upstream-merge.md).
             applicationId "com.codesculptor.smartertube"
+            // Modern embedded Cronet requires Android 6.0/API 23 and provides
+            // the 16 KB-aligned native library required by Android 16 devices.
+            minSdkVersion 23
             // Fall back to ststable for dependency modules that don't
             // declare an stmobile flavor.
             matchingFallbacks = ['ststable']
             // constants.gradle pins targetSdk to 27 for old Android TV boxes.
-            // 33 stops modern phones showing the "built for an older version
-            // of Android" warning.
-            targetSdkVersion 33
+            // Keep within two Android versions of the current platform so
+            // Google Play Protect does not block sideloaded builds as outdated.
+            targetSdkVersion 34
             // Phone-port versioning. Lives in the flavor (not defaultConfig) so
             // upstream merges don't conflict on versionCode/versionName lines.
             //
@@ -243,10 +250,13 @@ android {
             //         stop audio when the pop-up (PIP) window is closed (#35)).
             // 23724 = v0.5.0-beta.4+st32.23 (upstream SmartTube 32.23 sync).
             // 23725 = v0.5.0-beta.5+st32.45 (upstream SmartTube 32.45 sync).
-            versionCode 23725
-            versionName "v0.5.0-beta.5+st32.45"
+            // 23726 = v0.5.0-beta.6+st32.45 (32.45 playback engine, Cronet 141
+            //         with Android 16 16 KB page-size support; min Android 6.0/API 23).
+            versionCode 23726
+            versionName "v0.5.0-beta.6+st32.45"
         }
     }
+    namespace 'com.liskovsoft.smartyoutubetv2.tv'
 }
 
 dependencies {
