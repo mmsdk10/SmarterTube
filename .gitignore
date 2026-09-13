@@ -69,6 +69,9 @@ fdroid/srclibs/
 
 # Local screenshot scratch (alpha2 device-verification captures)
 /alpha2_*.png
+# Local Codex build cache and device-preview scratch images.
+/.codex-gradle-project-cache/
+/images/phone_*_preview.png
 build.log
 notes.txt
 out.txt
@@ -87,7 +90,6 @@ tmp/
 *.new*
 *.tmp
 *.7z
-.DS_Store
 /captures
 .externalNativeBuild
 fabric.properties

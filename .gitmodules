@@ -1,6 +1,6 @@
 [submodule "SharedModules"]
-	path = SharedModules
-	url = https://github.com/yuliskov/SharedModules
+path = SharedModules
+url = https://github.com/mmsdk10/SharedModules
 [submodule "MediaServiceCore"]
-	path = MediaServiceCore
-	url = https://github.com/yuliskov/MediaServiceCore
+path = MediaServiceCore
+url = https://github.com/mmsdk10/MediaServiceCore
