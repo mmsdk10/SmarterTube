@@ -100,6 +100,13 @@ public class MobileSearchFragment extends Fragment implements SearchView {
         });
         view.findViewById(R.id.btn_clear).setOnClickListener(v -> mSearchInput.setText(""));
         view.findViewById(R.id.btn_voice).setOnClickListener(v -> startVoiceRecognition());
+        view.findViewById(R.id.btn_filters).setOnClickListener(v -> {
+            if (mPresenter != null) {
+                // Reuse the TV search dialog: date filters, duration/type filters, and the
+                // same relevance/date/views/rating sorting options.
+                mPresenter.onSearchSettingsClicked();
+            }
+        });
 
         int span = getResources().getInteger(R.integer.mobile_grid_span);
         int cardWidth = getResources().getDisplayMetrics().widthPixels / span;

@@ -36,7 +36,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.webbrowser.WebBrowserActivity;
 
 /**
  * Application class for the phone (stmobile) flavor.
- *
+ * <p>
  * Overrides view routing so the phone build uses its own native portrait screens
  * ({@link MobileBrowseActivity}, {@link MobileSearchActivity}, ...) instead of the TV
  * Leanback ones. The remaining screens are reused from the TV code unchanged (later
@@ -45,7 +45,7 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.webbrowser.WebBrowserActivity;
 public class MobileApplication extends MainApplication {
     /**
      * Re-applies the notifications-section default whenever the active account changes.
-     *
+     * <p>
      * The sidebar is per-account state ({@code AppPrefs.getSidebarData} is profile-keyed), and
      * SidebarService reloads it on every account switch — so a one-shot enable would only ever
      * reach the account active at boot. This listener fires after SidebarService has reloaded the
@@ -55,6 +55,8 @@ public class MobileApplication extends MainApplication {
      */
     private final AppPrefs.ProfileChangeListener mEnableNotificationsSection = () -> {
         SidebarService.instance(this).enableSection(MediaGroup.TYPE_NOTIFICATIONS, true);
+        SidebarService.instance(this).enableSection(MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS, true);
+        SidebarService.instance(this).enableSection(MediaGroup.TYPE_CHANNEL_UPLOADS, false);
         // Account switched: forget the previous account's seen uploads so the new account
         // seeds fresh (no cross-account false alerts) and re-evaluate the poll schedule.
         MobileNotificationPrefs.clearSeenIds(this);
@@ -75,6 +77,8 @@ public class MobileApplication extends MainApplication {
         // every account switch via the listener below. stmobile-only — shared common code is
         // untouched, so the fork stays upstream-mergeable.
         SidebarService.instance(this).enableSection(MediaGroup.TYPE_NOTIFICATIONS, true);
+        SidebarService.instance(this).enableSection(MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS, true);
+        SidebarService.instance(this).enableSection(MediaGroup.TYPE_CHANNEL_UPLOADS, false);
         AppPrefs.instance(this).addListener(mEnableNotificationsSection);
 
         // Start (or, if the toggle is off, ensure-cancelled) the upload-notifications poll.

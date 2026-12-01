@@ -4,7 +4,7 @@ buildscript {
     repositories {
         google()
         mavenCentral()
-        jcenter()
+        mavenCentral()
     }
 
     dependencies {
@@ -52,13 +52,12 @@ android {
     }
 
     compileSdkVersion project.properties.compileSdkVersion
-    buildToolsVersion project.properties.buildToolsVersion
     testOptions.unitTests.includeAndroidResources = true
     // Non-Robolectric JVM unit tests (e.g. the stmobile update/* suite) call android.util.Log,
     // whose android.jar stub otherwise throws "Method d/e not mocked". Return defaults so plain
     // logic tests run; Robolectric tests are unaffected (they shadow android with real impls).
     testOptions.unitTests.returnDefaultValues = true
-    ndkVersion "21.0.6113669" // reduce size of the *.so files (stripping debug symbols)
+    ndkVersion = "21.0.6113669" // reduce size of the *.so files (stripping debug symbols)
     
     defaultConfig {
         // values linked with applicationId: searchable.searchSuggestAuthority, searchable.searchSuggestIntentData, VideoContract.CONTENT_AUTHORITY
@@ -75,7 +74,7 @@ android {
         multiDexEnabled = true
 
         // Trying to fix VerifyError/ClassNotFoundException
-        multiDexKeepProguard file("multidex-keep.pro")
+        multiDexKeepProguard = file("multidex-keep.pro")
 
         // The content of Universal apk
         ndk {
@@ -87,12 +86,12 @@ android {
     // armeabi-v7a backward compatible with arm64-v8a, x86 -> x86_64 etc
     splits {
         abi {
-            enable true
+            enable = true
             reset()
             // Note, Android could soon start warning users when they run 32-bit apps
             //include 'x86', 'x86_64', 'armeabi-v7a', 'arm64-v8a' //select ABIs to build APKs for
             include 'armeabi-v7a', 'arm64-v8a', 'x86' // v7a main build, x86 for WSL, v8a for Pixel Tablet (no 32 bit support)
-            universalApk true //generate an additional APK that contains all the ABIs
+            universalApk = true //generate an additional APK that contains all the ABIs
         }
     }
 
@@ -168,7 +167,7 @@ android {
     }
 
     lintOptions {
-        abortOnError true
+        abortOnError = true
         //checkReleaseBuilds false // fix for ClassNotFoundException: com.android.tools.lint.client.api.Vendor
     }
 
@@ -184,6 +183,10 @@ android {
         }
         ststable {
             applicationId "org.smarttube.stable"
+            // The current embedded Cronet provider requires Android 6.0/API 23.
+            // Keep the stable flavor aligned with the shipped stmobile flavor so
+            // release manifest merging cannot select an unsupported dependency.
+            minSdkVersion 23
             targetSdkVersion project.properties.compileSdkVersion
         }
         stfdroid {
@@ -194,7 +197,7 @@ android {
         stmobile {
             // Phone/portrait build. Co-installable alongside the TV build.
             // This is the shipped product; the TV flavors are upstream-sync only.
-            isDefault true
+            isDefault = true
             // Explicit applicationId (NOT a suffix on upstream's app.smarttube) so the
             // package identity is SmarterTube's own: it neither implies association with
             // upstream SmartTube nor an "official" mobile release, and carries no platform
@@ -256,7 +259,7 @@ android {
             versionName "v0.5.0-beta.6+st32.45"
         }
     }
-    namespace 'com.liskovsoft.smartyoutubetv2.tv'
+    namespace = 'com.liskovsoft.smartyoutubetv2.tv'
 }
 
 dependencies {

@@ -34,6 +34,7 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
     private final VideoCardAdapter.OnVideoAction mClick;
     private final VideoCardAdapter.OnVideoAction mLongClick;
     private final OnShelfScrollEnd mScrollEnd;
+    private final boolean mShowWatchProgress;
     private final List<Integer> mIds = new ArrayList<>();
     private final List<String> mTitles = new ArrayList<>();
     private final List<VideoCardAdapter> mAdapters = new ArrayList<>();
@@ -42,13 +43,21 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
     // (the cards' raw Video objects sometimes lose it on Home's mixed-source shelves).
     private final List<VideoGroup> mGroups = new ArrayList<>();
     private final RecyclerView.RecycledViewPool mPool = new RecyclerView.RecycledViewPool();
+    private int mSortMode = VideoSortHelper.DEFAULT;
 
     public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
                         VideoCardAdapter.OnVideoAction longClick, OnShelfScrollEnd scrollEnd) {
+        this(cardWidth, click, longClick, scrollEnd, true);
+    }
+
+    public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
+                        VideoCardAdapter.OnVideoAction longClick, OnShelfScrollEnd scrollEnd,
+                        boolean showWatchProgress) {
         mCardWidth = cardWidth;
         mClick = click;
         mLongClick = longClick;
         mScrollEnd = scrollEnd;
+        mShowWatchProgress = showWatchProgress;
     }
 
     /**
@@ -74,13 +83,22 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
             }
             mGroups.set(idx, group);
         } else {
-            VideoCardAdapter adapter = new VideoCardAdapter(mCardWidth, mClick, mLongClick);
+            VideoCardAdapter adapter = new VideoCardAdapter(
+                    mCardWidth, mClick, mLongClick, mShowWatchProgress);
+            adapter.setSortMode(mSortMode);
             adapter.setVideos(group.getVideos());
             mIds.add(group.getId());
             mTitles.add(group.getTitle() != null ? group.getTitle() : "");
             mAdapters.add(adapter);
             mGroups.add(group);
             notifyItemInserted(mAdapters.size() - 1);
+        }
+    }
+
+    public void setSortMode(int sortMode) {
+        mSortMode = sortMode;
+        for (VideoCardAdapter adapter : mAdapters) {
+            adapter.setSortMode(sortMode);
         }
     }
 

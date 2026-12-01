@@ -5,6 +5,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.drawable.Drawable;
 import android.os.Build.VERSION;
+import android.text.TextUtils;
 import android.util.Pair;
 import android.view.View;
 import android.view.ViewGroup;
@@ -18,6 +19,7 @@ import com.bumptech.glide.load.engine.DiskCacheStrategy;
 import com.bumptech.glide.load.engine.GlideException;
 import com.bumptech.glide.request.RequestListener;
 import com.bumptech.glide.request.target.Target;
+import com.liskovsoft.sharedutils.helpers.DateHelper;
 import com.liskovsoft.sharedutils.helpers.Helpers;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -28,6 +30,8 @@ import com.liskovsoft.smartyoutubetv2.tv.presenter.base.LongClickPresenter;
 import com.liskovsoft.smartyoutubetv2.tv.ui.browse.video.GridFragmentHelper;
 import com.liskovsoft.smartyoutubetv2.tv.ui.widgets.complexcardview.ComplexImageCardView;
 import com.liskovsoft.smartyoutubetv2.tv.util.ViewUtil;
+
+import java.util.Locale;
 
 /*
  * A CardPresenter is used to generate Views and bind Objects to them on demand.
@@ -126,7 +130,7 @@ public class VideoCardPresenter extends LongClickPresenter {
         Context context = cardView.getContext();
 
         cardView.setTitleText(video.getTitle());
-        cardView.setContentText(video.getSecondTitle());
+        cardView.setContentText(withPublishedDateTime(context, video));
         // Count progress that very close to zero. E.g. when user closed video immediately.
         cardView.setProgress(video.percentWatched > 0 && video.percentWatched < 1 ? 1 : Math.round(video.percentWatched));
         cardView.setBadgeText(
@@ -232,6 +236,84 @@ public class VideoCardPresenter extends LongClickPresenter {
 
     protected boolean isBadgeEnabled() {
         return true;
+    }
+
+    /**
+     * Keep the existing channel/relative-date subtitle and add the exact published
+     * date and time when the service supplied it. This is intentionally done in the
+     * shared TV presenter so every tablet/TV card (home, uploads, history, search,
+     * subscriptions and playlists) gets the same metadata.
+     */
+    private CharSequence withPublishedDateTime(Context context, Video video) {
+        CharSequence subtitle = video.getSecondTitle();
+        String current = subtitle != null ? subtitle.toString().trim() : "";
+        String dateLabel = null;
+
+        if (video.mediaItem != null && video.mediaItem.getPublishedDate() > 0) {
+            long publishedDate = video.mediaItem.getPublishedDate();
+            String published = DateHelper.toShortDate(publishedDate, true, true, true);
+            String dateOnly = DateHelper.toShortDate(publishedDate, true, true, false);
+
+            // Avoid duplicating a date when a service response already contains the
+            // exact date in its subtitle. Relative labels are kept and supplemented.
+            if (!current.contains(dateOnly) && !current.contains(published)) {
+                dateLabel = published;
+            }
+        }
+
+        String watchLabel = getWatchLabel(context, video);
+        String details = joinDetails(dateLabel, watchLabel);
+        if (TextUtils.isEmpty(current)) {
+            return TextUtils.isEmpty(details) ? subtitle : details;
+        }
+        if (TextUtils.isEmpty(details)) {
+            return current;
+        }
+
+        return current + "\n" + details;
+    }
+
+    private String getWatchLabel(Context context, Video video) {
+        if (video.percentWatched <= 0) {
+            return null;
+        }
+
+        if (video.percentWatched >= 100) {
+            return context.getString(com.liskovsoft.smartyoutubetv2.common.R.string.tablet_video_watch_completed);
+        }
+
+        if (video.getDurationMs() > 0) {
+            long positionMs = video.getPositionMs();
+            if (positionMs <= 0) {
+                positionMs = video.getDurationMs() * Math.round(video.percentWatched) / 100L;
+            }
+            return context.getString(
+                    com.liskovsoft.smartyoutubetv2.common.R.string.tablet_video_watch_progress,
+                    formatTime(positionMs), formatTime(video.getDurationMs()));
+        }
+
+        return context.getString(com.liskovsoft.smartyoutubetv2.common.R.string.tablet_video_watch_started);
+    }
+
+    private static String joinDetails(String dateLabel, String watchLabel) {
+        if (TextUtils.isEmpty(dateLabel)) {
+            return watchLabel;
+        }
+        if (TextUtils.isEmpty(watchLabel)) {
+            return dateLabel;
+        }
+        return String.format(Locale.getDefault(), "%s • %s", dateLabel, watchLabel);
+    }
+
+    private static String formatTime(long ms) {
+        long totalSeconds = Math.max(0, ms / 1_000L);
+        long hours = totalSeconds / 3_600L;
+        long minutes = (totalSeconds % 3_600L) / 60L;
+        long seconds = totalSeconds % 60L;
+        if (hours > 0) {
+            return String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds);
     }
 
     private final RequestListener<Drawable> mErrorListener = new RequestListener<Drawable>() {

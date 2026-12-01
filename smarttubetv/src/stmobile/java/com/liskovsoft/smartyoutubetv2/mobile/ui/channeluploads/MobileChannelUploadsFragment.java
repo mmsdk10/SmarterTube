@@ -21,6 +21,8 @@ import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelUploadsPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelUploadsView;
 import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoCardAdapter;
+import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.MobileSortDialog;
+import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoSortHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 /**
@@ -38,6 +40,7 @@ public class MobileChannelUploadsFragment extends Fragment implements ChannelUpl
     private VideoCardAdapter mAdapter;
     private boolean mProgressShowing;
     private boolean mSwipeRefreshing;
+    private int mSortMode = VideoSortHelper.DEFAULT;
 
     @Nullable
     @Override
@@ -54,6 +57,11 @@ public class MobileChannelUploadsFragment extends Fragment implements ChannelUpl
         mSwipeRefresh = view.findViewById(R.id.swipe_refresh);
         mProgressBar = view.findViewById(R.id.progress_bar);
         mTitleView = view.findViewById(R.id.uploads_title);
+        view.findViewById(R.id.btn_sort).setOnClickListener(v -> MobileSortDialog.show(
+                requireContext(), mSortMode, mode -> {
+                    mSortMode = mode;
+                    if (mAdapter != null) mAdapter.setSortMode(mode);
+                }));
 
         view.findViewById(R.id.btn_back).setOnClickListener(v -> {
             if (getActivity() != null) {
@@ -64,6 +72,7 @@ public class MobileChannelUploadsFragment extends Fragment implements ChannelUpl
         int span = getResources().getInteger(R.integer.mobile_grid_span);
         int cardWidth = getResources().getDisplayMetrics().widthPixels / span;
         mAdapter = new VideoCardAdapter(cardWidth, mVideoClick, mVideoLongClick);
+        mAdapter.setSortMode(mSortMode);
         mGrid.setLayoutManager(new GridLayoutManager(getContext(), span));
         mGrid.setAdapter(mAdapter);
         mGrid.addOnScrollListener(mScrollListener);

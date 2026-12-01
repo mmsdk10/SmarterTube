@@ -92,6 +92,10 @@ public class VideoCardView extends BaseCardView {
 
         if (hasContent) {
             mContentView = (TextView) inflater.inflate(R.layout.lb_image_card_view_themed_content, mInfoArea, false);
+            // Tablet cards show the channel/date on the first metadata line and
+            // watch progress on the second line when available.
+            mContentView.setSingleLine(false);
+            mContentView.setMaxLines(2);
             mInfoArea.addView(mContentView);
         }
 

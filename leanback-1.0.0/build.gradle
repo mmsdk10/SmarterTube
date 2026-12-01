@@ -9,7 +9,6 @@ android {
     }
 
     compileSdkVersion project.properties.compileSdkVersion
-    buildToolsVersion project.properties.buildToolsVersion
     testOptions.unitTests.includeAndroidResources = true
 
     defaultConfig {

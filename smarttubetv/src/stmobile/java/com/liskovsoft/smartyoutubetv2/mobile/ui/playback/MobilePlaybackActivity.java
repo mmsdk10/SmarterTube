@@ -16,13 +16,13 @@ import com.liskovsoft.smartyoutubetv2.tv.ui.playback.PlaybackActivity;
 
 /**
  * Phone playback host for the stmobile flavor.
- *
+ * <p>
  * Reuses the shared {@link PlaybackActivity} (the whole player — engine, controls, PIP —
  * is kept intact) and adds the phone behaviors: screen orientation by video type (Shorts lock
  * portrait, regular videos rotate freely for the upright strip layout) and touch-friendly
  * overlay handling (a tap on the faded player only reveals the controls — see
  * {@link MobilePlaybackFragment#interceptPlayerTouch}).
- *
+ * <p>
  * Known limitation: orientation is decided when the activity is created / re-entered, so a
  * single player session that crosses a Short/regular-video boundary (e.g. autoplay) keeps
  * the first video's orientation until the activity is recreated.
@@ -44,6 +44,14 @@ public class MobilePlaybackActivity extends PlaybackActivity {
     }
 
     @Override
+    protected void onResume() {
+        super.onResume();
+        // The presenter may receive the video after onCreate(). Re-apply the rule here so the
+        // first frame does not inherit Home's portrait orientation on tablets.
+        applyOrientationForCurrentVideo();
+    }
+
+    @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         applyOrientationForCurrentVideo();
@@ -51,15 +59,15 @@ public class MobilePlaybackActivity extends PlaybackActivity {
 
     /**
      * Phone Back UX (issue #23): pressing Back leaves the video for good.
-     *
+     * <p>
      * The shared {@link PlaybackActivity#finish()} keeps the player engine alive on Back when
      * background audio is on (the phone default, {@code BACKGROUND_MODE_SOUND}) and navigates to
      * the player's "parent view". That left audio playing after Back and parked a still-running
      * player activity beneath the channel page — pressing Back on the channel then revealed the
      * live player again, a channel↔player loop. Here we instead stop playback and finish the
-     * player ({@link #finishReally()}), so Back drops back to the previous screen with no lingering
+     * player ({@link #finishReally()}), so Drops back to the previous screen with no lingering
      * audio and nothing to loop into.
-     *
+     * <p>
      * Left to the base class:
      * - PIP (either already in PIP, or the user picked {@code BACKGROUND_MODE_PIP}) — Back should
      *   enter/keep PIP, an explicit opt-in feature, not be hijacked into a stop.
@@ -78,13 +86,13 @@ public class MobilePlaybackActivity extends PlaybackActivity {
 
     /**
      * PIP fix (#33): don't relaunch Home when the player drops into PIP.
-     *
+     * <p>
      * The shared base launches the parent activity here. On the phone, Home
      * ({@code MobileBrowseActivity}) is {@code singleTask} and already sits at the root of this
      * task, so it is revealed automatically the moment the player pins to a PIP window. Relaunching
      * it races with that task-pinning transition and can clear the player out of the task — the
      * player is destroyed, its engine released, and the pop-up shows Home instead of the video.
-     *
+     * <p>
      * We still do the one thing {@code startParentView} does that matters here: drop the player
      * from the ViewManager stack, so returning from PIP resolves correctly.
      */
@@ -95,7 +103,7 @@ public class MobilePlaybackActivity extends PlaybackActivity {
 
     /**
      * PIP audio-leak fix: stop playback when the PIP window is dismissed (the X).
-     *
+     * <p>
      * Entering PIP calls {@code blockEngine(true)} so the ExoPlayer survives the activity being
      * stopped — that's what keeps the video playing in the pop-up ({@code maybeReleasePlayer()}
      * deliberately no-ops while the engine is blocked). But closing the PIP window does NOT finish
@@ -103,7 +111,7 @@ public class MobilePlaybackActivity extends PlaybackActivity {
      * "keep playing", so the activity just parks in the stopped state ({@code onStop} runs with
      * {@code isFinishing() == false} and no {@code onDestroy}) and the blocked engine keeps
      * playing audio behind the now-closed window.
-     *
+     * <p>
      * The reliable discriminator (verified on device) is the lifecycle state when PIP mode ends:
      * dismissing the window delivers {@code onPictureInPictureModeChanged(false)} while the activity
      * is only CREATED (stopped, not returning to the foreground); expanding PIP back to fullscreen
@@ -142,13 +150,15 @@ public class MobilePlaybackActivity extends PlaybackActivity {
 
         if (video != null && video.isShorts) {
             // Shorts are 9:16 — lock to portrait so they fill the screen.
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT);
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
         } else {
             // Regular videos rotate freely: landscape = full-screen, upright = 16:9 strip with
             // the up-next panel below (MobilePlaybackFragment.applyMobileLayout). The manifest
             // lists "orientation" in configChanges, so rotation never recreates the activity
             // (no rebuffer) — the fragment just re-applies constraints.
-            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_USER);
+            // Respect the device sensor in every orientation. FULL_USER can retain the user's
+            // last fixed rotation on tablets, which is why playback could start at 270 degrees.
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_FULL_SENSOR);
         }
     }
 }

@@ -4,6 +4,7 @@ import com.liskovsoft.mediaserviceinterfaces.data.ChapterItem;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.mediaserviceinterfaces.data.MediaItem;
 import com.liskovsoft.sharedutils.helpers.Helpers;
+import com.liskovsoft.sharedutils.helpers.DateHelper;
 import com.liskovsoft.sharedutils.mylogger.Log;
 import com.liskovsoft.sharedutils.prefs.GlobalPreferences;
 import com.liskovsoft.smartyoutubetv2.common.app.models.playback.service.VideoStateService;
@@ -13,9 +14,17 @@ import com.liskovsoft.smartyoutubetv2.common.prefs.BlockedChannelData;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.ConcurrentModificationException;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public class VideoGroup {
+    private static final Pattern RELATIVE_DATE_PATTERN = Pattern.compile(
+            "(\\d+)\\s*(minute|minutes|minut|minutter|hour|hours|time|timer|day|days|dag|dage|week|weeks|uge|uger|month|months|måned|måneder)",
+            Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     /**
      * Add at the end of the existing group
      */
@@ -117,8 +126,21 @@ public class VideoGroup {
             return videoGroup;
         }
 
+        Set<String> channelIds = new HashSet<>();
+
         for (MediaItem item : mediaGroup.getMediaItems()) {
             Video video = Video.from(item);
+
+            if (isUnwatchedSubscriptionsGroup(videoGroup) && !isRecentUnwatched(video)) {
+                continue;
+            }
+
+            if (isSubscriptionChannelList(section, video)) {
+                String channelId = video.channelId;
+                if (channelId == null || !channelIds.add(channelId)) {
+                    continue;
+                }
+            }
 
             videoGroup.add(video);
         }
@@ -130,6 +152,9 @@ public class VideoGroup {
         baseGroup.mMediaGroup = mediaGroup;
 
         if (mediaGroup == null) {
+            if (isUnwatchedSubscriptionsGroup(baseGroup)) {
+                Log.d(TAG, "New uploads: source MediaGroup is null");
+            }
             return baseGroup;
         }
 
@@ -138,15 +163,135 @@ public class VideoGroup {
             return baseGroup;
         }
 
+        boolean debugNewUploads = isUnwatchedSubscriptionsGroup(baseGroup);
+        if (debugNewUploads) {
+            Log.d(TAG, "New uploads: source title=" + mediaGroup.getTitle()
+                    + ", items=" + mediaGroup.getMediaItems().size());
+        }
+
         for (MediaItem item : mediaGroup.getMediaItems()) {
             Video video = Video.from(item);
+            if (debugNewUploads) {
+                String productionDate = item != null ? item.getProductionDate() : null;
+                long publishedDate = getPublishedDate(video);
+                boolean recent = isRecentUnwatched(video);
+                Log.d(TAG, "New uploads: title=" + (video != null ? video.getTitle() : "null")
+                        + ", videoId=" + (video != null ? video.videoId : "null")
+                        + ", productionDate=" + productionDate
+                        + ", publishedMs=" + publishedDate
+                        + ", watched=" + (video != null ? video.percentWatched : "null")
+                        + ", included=" + recent);
+                if (!recent) {
+                    continue;
+                }
+            } else if (isUnwatchedSubscriptionsGroup(baseGroup) && !isRecentUnwatched(video)) {
+                continue;
+            }
 
             baseGroup.add(video);
+        }
+
+        if (isUnwatchedSubscriptionsGroup(baseGroup) && baseGroup.mVideos != null) {
+            baseGroup.mVideos.sort((left, right) -> Long.compare(getPublishedDate(right), getPublishedDate(left)));
+            Log.d(TAG, "New uploads: final videos=" + baseGroup.mVideos.size());
         }
 
         baseGroup.mAction = ACTION_APPEND;
 
         return baseGroup;
+    }
+
+    private static boolean isUnwatchedSubscriptionsGroup(VideoGroup group) {
+        return group != null && group.mSection != null && group.mSection.getId() == MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS;
+    }
+
+    private static boolean isSubscriptionChannelList(BrowseSection section, Video video) {
+        return section != null && section.getId() == MediaGroup.TYPE_SUBSCRIPTIONS
+                && video != null && video.hasChannel() && !video.hasVideo();
+    }
+
+    private static boolean isRecentUnwatched(Video video) {
+        if (video == null || video.percentWatched > 0) {
+            return false;
+        }
+
+        long publishedDate = getPublishedDate(video);
+        long oneWeekAgo = System.currentTimeMillis() - 7L * 24L * 60L * 60L * 1_000L;
+        return publishedDate >= oneWeekAgo;
+    }
+
+    private static long getPublishedDate(Video video) {
+        if (video == null || video.mediaItem == null) {
+            return 0;
+        }
+
+        long publishedDate = video.mediaItem.getPublishedDate();
+        if (publishedDate > 0) {
+            return publishedDate;
+        }
+
+        String productionDate = video.mediaItem.getProductionDate();
+        if (productionDate == null) {
+            return 0;
+        }
+
+        // DateHelper expects ISO input and prints a stack trace for relative YouTube labels.
+        // Avoid feeding it values such as "2 days ago" or "for 2 dage siden".
+        if (productionDate.length() >= 4 && productionDate.substring(0, 4).matches("\\d{4}")) {
+            long absoluteDate = DateHelper.toUnixTimeMs(productionDate);
+            if (absoluteDate > 0) {
+                return absoluteDate;
+            }
+        }
+        return parseRelativeDate(productionDate);
+    }
+
+    /**
+     * Browse subscriptions normally exposes a localized relative date
+     * (for example "2 days ago" or "for 2 dage siden"), not an ISO date.
+     */
+    private static long parseRelativeDate(String value) {
+        if (value == null) {
+            return 0;
+        }
+
+        String text = value.toLowerCase(Locale.ROOT).trim();
+        long now = System.currentTimeMillis();
+
+        if (text.contains("today") || text.contains("i dag")) {
+            return now;
+        }
+        if (text.contains("yesterday") || text.contains("i går") || text.contains("igår")) {
+            return now - 24L * 60L * 60L * 1_000L;
+        }
+
+        Matcher matcher = RELATIVE_DATE_PATTERN.matcher(text);
+        if (!matcher.find()) {
+            return 0;
+        }
+
+        long amount;
+        try {
+            amount = Long.parseLong(matcher.group(1));
+        } catch (NumberFormatException e) {
+            return 0;
+        }
+
+        String unit = matcher.group(2);
+        long unitMs;
+        if (unit.startsWith("minute") || unit.startsWith("minut")) {
+            unitMs = 60L * 1_000L;
+        } else if (unit.startsWith("hour") || unit.startsWith("time") || unit.startsWith("timer")) {
+            unitMs = 60L * 60L * 1_000L;
+        } else if (unit.startsWith("day") || unit.startsWith("dag")) {
+            unitMs = 24L * 60L * 60L * 1_000L;
+        } else if (unit.startsWith("week") || unit.startsWith("uge")) {
+            unitMs = 7L * 24L * 60L * 60L * 1_000L;
+        } else {
+            unitMs = 30L * 24L * 60L * 60L * 1_000L;
+        }
+
+        return now - amount * unitMs;
     }
 
     public static VideoGroup from(VideoGroup baseGroup, VideoGroup newGroup) {

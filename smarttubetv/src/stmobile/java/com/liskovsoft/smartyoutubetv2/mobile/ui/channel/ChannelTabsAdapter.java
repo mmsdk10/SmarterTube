@@ -11,6 +11,7 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.VideoGroup;
 import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoCardAdapter;
+import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoSortHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ public class ChannelTabsAdapter extends RecyclerView.Adapter<ChannelTabsAdapter.
     // video off the *group*, where the Video↔Group back-reference is guaranteed.
     private final List<VideoGroup> mGroups = new ArrayList<>();
     private final RecyclerView.RecycledViewPool mPool = new RecyclerView.RecycledViewPool();
+    private int mSortMode = VideoSortHelper.DEFAULT;
 
     public ChannelTabsAdapter(int cardWidth, int span, VideoCardAdapter.OnVideoAction click,
                               VideoCardAdapter.OnVideoAction longClick, OnTabScrollEnd scrollEnd) {
@@ -75,12 +77,20 @@ public class ChannelTabsAdapter extends RecyclerView.Adapter<ChannelTabsAdapter.
             mGroups.set(idx, group);
         } else {
             VideoCardAdapter adapter = new VideoCardAdapter(mCardWidth, mClick, mLongClick);
+            adapter.setSortMode(mSortMode);
             adapter.setVideos(group.getVideos());
             mIds.add(group.getId());
             mTitles.add(group.getTitle() != null ? group.getTitle() : "");
             mAdapters.add(adapter);
             mGroups.add(group);
             notifyItemInserted(mAdapters.size() - 1);
+        }
+    }
+
+    public void setSortMode(int sortMode) {
+        mSortMode = sortMode;
+        for (VideoCardAdapter adapter : mAdapters) {
+            adapter.setSortMode(sortMode);
         }
     }
 

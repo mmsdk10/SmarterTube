@@ -31,6 +31,7 @@ import androidx.swiperefreshlayout.widget.SwipeRefreshLayout;
 import com.bumptech.glide.Glide;
 import com.liskovsoft.mediaserviceinterfaces.oauth.Account;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.BrowseSection;
+import com.liskovsoft.mediaserviceinterfaces.data.MediaGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsGroup;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.SettingsItem;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
@@ -49,7 +50,9 @@ import com.liskovsoft.smartyoutubetv2.mobile.ui.prefs.MobileThemePrefs;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Native portrait Home screen. Implements {@link BrowseView} and is driven by the
@@ -71,6 +74,7 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
     private Button mEmptyButton;
     private TextView mToolbarTitle;
     private ImageView mAccountView;
+    private int mSortMode = VideoSortHelper.DEFAULT;
     private SectionAdapter mSectionAdapter;
     private VideoCardAdapter mGridAdapter;
     private ShelfAdapter mShelfAdapter;
@@ -81,6 +85,11 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
     private int mGridCardWidth;
     private int mGridSpan;
     private int mShelfCardWidth;
+    // Home is supplied as several titled MediaGroups. When Home is rendered as the
+    // tablet/ChromeOS grid, keep each group's cumulative list separate so pagination
+    // replaces that group's data instead of duplicating it in the flat grid.
+    private final Map<Integer, List<Video>> mHomeGridGroups = new LinkedHashMap<>();
+    private int mCurrentSectionId = -1;
 
     @Nullable
     @Override
@@ -112,6 +121,12 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
 
         view.findViewById(R.id.btn_search).setOnClickListener(v ->
                 SearchPresenter.instance(getContext()).startSearch(null));
+        view.findViewById(R.id.btn_sort).setOnClickListener(v -> MobileSortDialog.show(
+                requireContext(), mSortMode, mode -> {
+                    mSortMode = mode;
+                    if (mGridAdapter != null) mGridAdapter.setSortMode(mode);
+                    if (mShelfAdapter != null) mShelfAdapter.setSortMode(mode);
+                }));
 
         // Account switcher — mirrors SmartTube TV's title-bar orb (NavigateTitleView):
         // tap cycles to the next account, long-press opens account management.
@@ -276,11 +291,37 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
         }
         BrowseSection section = mSectionAdapter.getItem(index);
         mSectionSelected = true;
+        mCurrentSectionId = section.getId();
         mSectionAdapter.setSelected(section);
         if (mToolbarTitle != null) {
             mToolbarTitle.setText(section.getTitle());
         }
-        setupContentForType(section.getType());
+        // The TV presenter exposes subscription uploads as TYPE_MULTI_GRID (or TYPE_GRID
+        // when the legacy uploads setting is enabled). On mobile, render that feed like Home:
+        // one or more titled horizontal shelves with the same card sizing and metadata.
+        // Watch progress is part of every mobile video card, not only Subscriptions.
+        // Keep this explicit at the browse boundary so all Home, uploads, search-like and
+        // history/playlist sections use the same status treatment.
+        boolean showWatchProgress = true;
+        // The Universal mobile flavor can also be installed on tablets and
+        // Chromebooks. Keep Home-like shelves on phones, but use the full
+        // vertical grid on larger screens so New uploads can occupy multiple
+        // rows and scroll only vertically.
+        boolean useLargeScreenLayout = isLargeScreenLayout();
+        boolean useHomeGrid = useLargeScreenLayout
+                && section.getId() == MediaGroup.TYPE_HOME;
+        boolean useMobileShelf = !useLargeScreenLayout
+                && (section.getId() == MediaGroup.TYPE_CHANNEL_UPLOADS
+                || section.getId() == MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS);
+        int contentType = useHomeGrid
+                ? BrowseSection.TYPE_GRID
+                : useMobileShelf ? BrowseSection.TYPE_ROW : section.getType();
+        android.util.Log.d("MobileBrowseFragment", "Browse layout: section=" + section.getId()
+                + ", sw=" + getResources().getConfiguration().smallestScreenWidthDp
+                + ", chromeOs=" + isChromeOsDevice()
+                + ", largeScreen=" + useLargeScreenLayout
+                + ", contentType=" + contentType);
+        setupContentForType(contentType, showWatchProgress);
         if (mPresenter != null) {
             mPresenter.onSectionFocused(section.getId());
         }
@@ -295,6 +336,7 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
             case VideoGroup.ACTION_REPLACE:
                 if (mShelfAdapter != null) mShelfAdapter.clear();
                 if (mGridAdapter != null) mGridAdapter.clear();
+                mHomeGridGroups.clear();
                 hideEmptyMessage();
                 break;
             case VideoGroup.ACTION_REMOVE:
@@ -313,8 +355,21 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
                 if (mShelfAdapter != null) {
                     mShelfAdapter.appendGroup(group);
                 } else if (mGridAdapter != null) {
-                    // A continuation carries the full cumulative list, so replace.
-                    mGridAdapter.setVideos(group.getVideos());
+                    if (mCurrentSectionId == MediaGroup.TYPE_HOME) {
+                        // Home rows arrive independently and their continuations carry
+                        // the full cumulative list for that row. Replace only that row,
+                        // then flatten all Home rows into the vertical grid.
+                        mHomeGridGroups.put(group.getId(), group.getVideos() != null
+                                ? new ArrayList<>(group.getVideos()) : new ArrayList<>());
+                        List<Video> allHomeVideos = new ArrayList<>();
+                        for (List<Video> rowVideos : mHomeGridGroups.values()) {
+                            allHomeVideos.addAll(rowVideos);
+                        }
+                        mGridAdapter.setVideos(allHomeVideos);
+                    } else {
+                        // A continuation carries the full cumulative list, so replace.
+                        mGridAdapter.setVideos(group.getVideos());
+                    }
                 }
                 break;
         }
@@ -353,7 +408,7 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
                     R.drawable.settings_notifications));
         }
         if (upstreamItems != null) {
-            // Drop upstream's "About" row: it's the TV-oriented About panel (dead
+            // Drop upstreams "About" row: it's the TV-oriented About panel (dead
             // "Check for updates", the meaningless ATV/Amazon "global search" bridge). The
             // phone build's own About screen in the drawer footer (MobileAboutActivity) is
             // the single About surface.
@@ -511,12 +566,13 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
 
     // ----- helpers -----
 
-    private void setupContentForType(int type) {
+    private void setupContentForType(int type, boolean showWatchProgress) {
         hideEmptyMessage();
         mContentList.clearOnScrollListeners();
         if (type == BrowseSection.TYPE_ROW) {
             mShelfAdapter = new ShelfAdapter(mShelfCardWidth, mVideoClick, mVideoLongClick,
-                    mShelfScrollEnd);
+                    mShelfScrollEnd, showWatchProgress);
+            mShelfAdapter.setSortMode(mSortMode);
             mGridAdapter = null;
             mSettingsAdapter = null;
             mContentList.setLayoutManager(new LinearLayoutManager(getContext()));
@@ -526,7 +582,9 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
             mShelfAdapter = null;
             mGridAdapter = null;
         } else {
-            mGridAdapter = new VideoCardAdapter(mGridCardWidth, mVideoClick, mVideoLongClick);
+            mGridAdapter = new VideoCardAdapter(mGridCardWidth, mVideoClick, mVideoLongClick,
+                    showWatchProgress);
+            mGridAdapter.setSortMode(mSortMode);
             mShelfAdapter = null;
             mSettingsAdapter = null;
             mContentList.setLayoutManager(new GridLayoutManager(getContext(), mGridSpan));
@@ -549,6 +607,24 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
         if (mGridAdapter != null) {
             mGridAdapter.setCardWidth(mGridCardWidth);
         }
+    }
+
+    /**
+     * Universal stmobile is also used on ChromeOS convertibles. ChromeOS can report a
+     * smallest width below the normal Android tablet threshold even when the app is shown
+     * on a large landscape display, so include ChromeOS explicitly. This is scoped to this
+     * app's layout only and does not change the device or any other application.
+     */
+    private boolean isLargeScreenLayout() {
+        return getResources().getConfiguration().smallestScreenWidthDp >= 600
+                || isChromeOsDevice();
+    }
+
+    private boolean isChromeOsDevice() {
+        Context context = getContext();
+        return context != null
+                && (context.getPackageManager().hasSystemFeature("org.chromium.arc")
+                || context.getPackageManager().hasSystemFeature("org.chromium.arcvm"));
     }
 
     private final VideoCardAdapter.OnVideoAction mVideoClick = video -> {

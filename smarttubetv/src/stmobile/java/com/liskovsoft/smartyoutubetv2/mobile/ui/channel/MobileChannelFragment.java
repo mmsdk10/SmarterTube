@@ -32,6 +32,8 @@ import com.liskovsoft.smartyoutubetv2.common.app.presenters.ChannelPresenter;
 import com.liskovsoft.smartyoutubetv2.common.app.views.ChannelView;
 import com.liskovsoft.smartyoutubetv2.common.misc.MediaServiceManager;
 import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoCardAdapter;
+import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.MobileSortDialog;
+import com.liskovsoft.smartyoutubetv2.mobile.ui.browse.VideoSortHelper;
 import com.liskovsoft.smartyoutubetv2.tv.R;
 import com.liskovsoft.youtubeapi.service.YouTubeServiceManager;
 
@@ -68,6 +70,7 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
     private Disposable mSubscribeAction;
     private Disposable mHeaderAction;
     private List<NotificationState> mNotificationStates;
+    private int mSortMode = VideoSortHelper.DEFAULT;
 
     @Nullable
     @Override
@@ -90,6 +93,11 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
         mHeaderView = view.findViewById(R.id.channel_header);
         mAvatarView = view.findViewById(R.id.channel_avatar);
         mSubsHeaderView = view.findViewById(R.id.channel_subs);
+        view.findViewById(R.id.btn_sort).setOnClickListener(v -> MobileSortDialog.show(
+                requireContext(), mSortMode, mode -> {
+                    mSortMode = mode;
+                    if (mTabsAdapter != null) mTabsAdapter.setSortMode(mode);
+                }));
 
         view.findViewById(R.id.btn_back).setOnClickListener(v -> {
             if (getActivity() != null) {
@@ -105,6 +113,7 @@ public class MobileChannelFragment extends Fragment implements ChannelView {
                         mPresenter.onScrollEnd(last);
                     }
                 });
+        mTabsAdapter.setSortMode(mSortMode);
         mPager.setAdapter(mTabsAdapter);
 
         // TabLayoutMediator observes the adapter, so tabs appear as the presenter emits

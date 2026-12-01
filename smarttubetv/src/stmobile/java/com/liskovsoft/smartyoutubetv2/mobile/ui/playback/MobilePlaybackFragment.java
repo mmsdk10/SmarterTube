@@ -7,6 +7,7 @@ import android.content.res.Configuration;
 import android.os.Build.VERSION;
 import android.os.Build.VERSION_CODES;
 import android.os.Handler;
+import android.util.Log;
 import android.support.v4.media.session.MediaSessionCompat;
 import android.text.TextUtils;
 import android.view.LayoutInflater;
@@ -71,6 +72,7 @@ import io.reactivex.disposables.Disposable;
  * through the standard {@link PlaybackPresenter#onSuggestionItemClicked(Video)} path.
  */
 public class MobilePlaybackFragment extends PlaybackFragment {
+    private static final String DEBUG_TAG = "MobilePlaybackControls";
     private ConstraintLayout mRoot;
     private LinearLayout mPanel;
     private TextView mTitleView;
@@ -165,6 +167,8 @@ public class MobilePlaybackFragment extends PlaybackFragment {
     // Hides the Shorts chrome (action rail + back button + seek bar). Only ever scheduled when
     // the auto-hide setting is on, so firing always means "hide now".
     private final Runnable mHideShortsChr = () -> setShortsChrome(false);
+    /** Re-applies the regular landscape overlay after Android finishes a live rotation. */
+    private final Runnable mRestoreLandscapeControls = this::restoreLandscapeControls;
 
     /**
      * Suggestion groups in arrival order. In strip mode the Leanback suggestion rows are kept out
@@ -203,6 +207,7 @@ public class MobilePlaybackFragment extends PlaybackFragment {
     public void onPause() {
         super.onPause();
         mChromeHandler.removeCallbacks(mHideShortsChr);
+        mChromeHandler.removeCallbacks(mRestoreLandscapeControls);
         mChromeHandler.removeCallbacks(mShortsFramePoll);
         mChromeHandler.removeCallbacks(mShortsFrameTimeout);
         mChromeHandler.removeCallbacks(mShortsLoopPoll);
@@ -214,7 +219,19 @@ public class MobilePlaybackFragment extends PlaybackFragment {
     @Override
     public void onConfigurationChanged(Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        applyMobileLayout();
+        Log.d(DEBUG_TAG, "onConfigurationChanged orientation=" + orientationName(newConfig.orientation)
+                + " layoutState=" + mLayoutState + " strip=" + mStripMode
+                + " view=" + (getView() != null));
+        // Android dispatches this callback before the Fragment resources have caught up on
+        // some phones. Use the callback's orientation immediately; otherwise a portrait
+        // layout can incorrectly remain active during a portrait -> landscape rotation.
+        applyMobileLayout(newConfig.orientation);
+        // During a live portrait->landscape rotation the shared player can run its hide
+        // animation after applyMobileLayout(). Re-show after the new surface has been laid out;
+        // the second pass covers slower Chromebook/phone window transitions.
+        mChromeHandler.removeCallbacks(mRestoreLandscapeControls);
+        mChromeHandler.postDelayed(mRestoreLandscapeControls, 120);
+        mChromeHandler.postDelayed(mRestoreLandscapeControls, 400);
     }
 
     @Override
@@ -626,11 +643,17 @@ public class MobilePlaybackFragment extends PlaybackFragment {
 
     /** Re-evaluate and apply strip vs full-screen layout. Safe to call at any time. */
     public void applyMobileLayout() {
+        applyMobileLayout(getResources().getConfiguration().orientation);
+    }
+
+    /** Apply a layout for an explicitly supplied orientation during configuration dispatch. */
+    private void applyMobileLayout(int orientation) {
         if (!initPanelViews()) {
+            Log.d(DEBUG_TAG, "applyMobileLayout skipped: panel views not initialized");
             return;
         }
 
-        boolean portrait = getResources().getConfiguration().orientation == Configuration.ORIENTATION_PORTRAIT;
+        boolean portrait = orientation == Configuration.ORIENTATION_PORTRAIT;
         Video video = PlaybackPresenter.instance(getContext()).getVideo();
         boolean isShorts = video != null && video.isShorts;
         boolean inPip = isInPipMode();
@@ -649,6 +672,10 @@ public class MobilePlaybackFragment extends PlaybackFragment {
         // Keyed on the 3-value state (not just the boolean) so a regular<->Shorts switch — both of
         // which are "strip" — still re-applies the new dimension ratio.
         int layoutState = !strip ? 0 : (isShorts ? 2 : 1);
+        Log.d(DEBUG_TAG, "applyMobileLayout orientation=" + orientationName(orientation)
+                + " video=" + (video == null ? "null" : video.videoId)
+                + " shorts=" + isShorts + " pip=" + inPip + " strip=" + strip
+                + " oldState=" + mLayoutState + " newState=" + layoutState);
         if (layoutState == mLayoutState) {
             return;
         }
@@ -672,7 +699,9 @@ public class MobilePlaybackFragment extends PlaybackFragment {
             mShortsInfoBar.setVisibility(isShorts && strip ? View.VISIBLE : View.GONE);
         }
         if (mShortsNavBar != null) {
-            mShortsNavBar.setVisibility(strip ? View.VISIBLE : View.GONE);
+            // This is the Home/Shorts bottom navigation, not the player chrome. The player has
+            // its own Shorts action rail and must not leave a black navigation strip below video.
+            mShortsNavBar.setVisibility(View.GONE);
         }
 
         // Leanback suggestion rows: removed while in the strip (they draw inside the small video
@@ -692,7 +721,7 @@ public class MobilePlaybackFragment extends PlaybackFragment {
             set.setDimensionRatio(R.id.playback_controls_fragment, ratio);
             set.setVisibility(R.id.mobile_below_video_panel, showPanel ? View.VISIBLE : View.GONE);
             set.setVisibility(R.id.mobile_shorts_info_bar, isShorts ? View.VISIBLE : View.GONE);
-            set.setVisibility(R.id.mobile_shorts_nav_bar, View.VISIBLE);
+            set.setVisibility(R.id.mobile_shorts_nav_bar, View.GONE);
         } else {
             set.connect(R.id.playback_controls_fragment, ConstraintSet.BOTTOM,
                     ConstraintSet.PARENT_ID, ConstraintSet.BOTTOM);
@@ -720,11 +749,20 @@ public class MobilePlaybackFragment extends PlaybackFragment {
             // Leanback's translate animation — which was leaving it stuck near the top.
             showControlsOverlay(false);
             revealShortsChrome();
+        } else if (layoutState == 0 && !isShorts) {
+            // ChromeOS can enter landscape after the player has already been created. The
+            // shared Leanback player may have hidden the lazily inflated transport overlay
+            // during that transition, leaving only the seek-bar edge visible. Re-show it once
+            // after the full-screen landscape constraints are applied. Normal auto-hide still
+            // takes over afterwards, and portrait/Shorts paths remain unchanged.
+            showControlsOverlay(false);
         }
     }
 
     @Override
     public void showControlsOverlay(boolean runAnimation) {
+        Log.d(DEBUG_TAG, "showControlsOverlay animation=" + runAnimation + " state=" + mLayoutState
+                + " orientation=" + orientationName(getResources().getConfiguration().orientation));
         super.showControlsOverlay(runAnimation);
         // The overlay row views are created lazily on the first reveal — re-apply here so the
         // strip tweaks land no matter when the views appear.
@@ -738,6 +776,8 @@ public class MobilePlaybackFragment extends PlaybackFragment {
 
     @Override
     public void hideControlsOverlay(boolean runAnimation) {
+        Log.d(DEBUG_TAG, "hideControlsOverlay animation=" + runAnimation + " state=" + mLayoutState
+                + " orientation=" + orientationName(getResources().getConfiguration().orientation));
         // In Shorts the Leanback overlay stays shown for the whole session: its only visible
         // part is the seek bar, which we show/hide directly via setShortsChrome. Blocking the
         // Leanback hide here (used by e.g. PlayerUIController's auto-hide) avoids the translate
@@ -773,7 +813,39 @@ public class MobilePlaybackFragment extends PlaybackFragment {
         View transportRow = getView().findViewById(R.id.transport_row);
         if (transportRow != null) {
             transportRow.setVisibility(visible ? View.VISIBLE : View.INVISIBLE);
+            Log.d(DEBUG_TAG, "transport_row visibility=" + (visible ? "VISIBLE" : "INVISIBLE")
+                    + " actual=" + visibilityName(transportRow.getVisibility())
+                    + " size=" + transportRow.getWidth() + "x" + transportRow.getHeight()
+                    + " state=" + mLayoutState);
+        } else {
+            Log.d(DEBUG_TAG, "transport_row not found state=" + mLayoutState);
         }
+    }
+
+    private void restoreLandscapeControls() {
+        Log.d(DEBUG_TAG, "restoreLandscapeControls orientation="
+                + orientationName(getResources().getConfiguration().orientation)
+                + " state=" + mLayoutState + " pip=" + isInPipMode());
+        // mLayoutState is based on the callback orientation and is authoritative while Android's
+        // resources may still expose the previous orientation for a short time.
+        if (mLayoutState != 0 || isInPipMode()) {
+            return;
+        }
+        Video video = PlaybackPresenter.instance(getContext()).getVideo();
+        if (video != null && !video.isShorts) {
+            showControlsOverlay(false);
+        }
+    }
+
+    private static String orientationName(int orientation) {
+        return orientation == Configuration.ORIENTATION_LANDSCAPE ? "LANDSCAPE"
+                : orientation == Configuration.ORIENTATION_PORTRAIT ? "PORTRAIT" : "UNDEFINED";
+    }
+
+    private static String visibilityName(int visibility) {
+        return visibility == View.VISIBLE ? "VISIBLE"
+                : visibility == View.INVISIBLE ? "INVISIBLE"
+                : visibility == View.GONE ? "GONE" : String.valueOf(visibility);
     }
 
     /**

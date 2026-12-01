@@ -341,8 +341,19 @@ public class MediaServiceManager implements OnAccountChange {
         }
 
         int prevSize = sizeTimestamp != null ? sizeTimestamp.first : 0;
-        int newSize = mediaGroup.getMediaItems() != null ? mediaGroup.getMediaItems().size() : 0;
-        int totalSize = prevSize + newSize;
+        // New uploads are filtered in VideoGroup.from() to only include recent,
+        // unwatched videos. Count that filtered list here; counting the raw
+        // YouTube page can stop pagination before the tablet grid has enough
+        // visible items to fill more than one row.
+        boolean isUnwatchedSubscriptions = group.getSection() != null
+                && group.getSection().getId() == MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS;
+        int rawSize = mediaGroup.getMediaItems() != null ? mediaGroup.getMediaItems().size() : 0;
+        int newSize = isUnwatchedSubscriptions && group.getVideos() != null
+                ? group.getVideos().size()
+                : rawSize;
+        // VideoGroup.from(base, continuation) accumulates the filtered videos,
+        // while the normal path reports one raw page at a time.
+        int totalSize = isUnwatchedSubscriptions ? newSize : prevSize + newSize;
 
         MainUIData mainUIData = MainUIData.instance(context);
 
@@ -350,6 +361,13 @@ public class MediaServiceManager implements OnAccountChange {
         int minScaledSize = isGrid ? MIN_SCALED_GRID_GROUP_SIZE : MIN_SCALED_ROW_GROUP_SIZE;
         int minSize = isGrid ? MIN_GRID_GROUP_SIZE : MIN_ROW_GROUP_SIZE;
         boolean groupTooSmall = isScaledUIEnabled ? totalSize < minScaledSize : totalSize < minSize;
+
+        if (isUnwatchedSubscriptions) {
+            Log.d(TAG, "New uploads pagination: raw=" + rawSize
+                    + ", visible=" + newSize
+                    + ", total=" + totalSize
+                    + ", needsMore=" + groupTooSmall);
+        }
 
         mContinuations.put(group.getId(), new Pair<>(groupTooSmall ? totalSize : 0, currentTimeMillis));
 

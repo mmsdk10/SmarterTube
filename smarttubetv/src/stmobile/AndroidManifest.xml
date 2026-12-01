@@ -79,14 +79,14 @@
 
         <!-- Phone playback host. Extends the TV PlaybackActivity; screen orientation is
              chosen at runtime by video type — portrait for Shorts, landscape otherwise.
-             screenOrientation="behind" makes it open in the caller's orientation (Home is
-             portrait) so a Short never flashes landscape before the runtime lock applies. -->
+             screenOrientation="unspecified" lets Android use the tablet's current sensor
+             orientation before the runtime video-type rule is applied. -->
         <activity
             android:name="com.liskovsoft.smartyoutubetv2.mobile.ui.playback.MobilePlaybackActivity"
             android:exported="false"
             android:launchMode="singleTop"
             android:configChanges="screenSize|smallestScreenSize|screenLayout|orientation|layoutDirection|keyboardHidden"
-            android:screenOrientation="behind"
+            android:screenOrientation="unspecified"
             android:supportsPictureInPicture="true"
             android:resizeableActivity="true"
             android:theme="@style/App.Theme.Leanback.Player" />

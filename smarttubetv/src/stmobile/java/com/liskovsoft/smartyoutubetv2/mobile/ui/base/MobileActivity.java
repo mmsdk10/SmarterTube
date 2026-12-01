@@ -3,9 +3,9 @@ package com.liskovsoft.smartyoutubetv2.mobile.ui.base;
 import android.content.Context;
 import android.content.pm.ActivityInfo;
 import android.content.res.Configuration;
-import android.content.res.Resources;
 import android.os.Bundle;
 import android.util.DisplayMetrics;
+import android.util.Log;
 
 import androidx.annotation.Nullable;
 
@@ -29,6 +29,8 @@ import com.liskovsoft.smartyoutubetv2.tv.R;
  * force the corresponding bit.
  */
 public abstract class MobileActivity extends MotherActivity {
+    private static final String TAG = "MobileActivity";
+    private boolean mChromeOsLandscapeOverride;
     @Override
     protected void attachBaseContext(Context newBase) {
         super.attachBaseContext(applyThemeOverride(newBase));
@@ -74,21 +76,66 @@ public abstract class MobileActivity extends MotherActivity {
      */
     private void allowLandscapeOnTablets() {
         boolean isTablet = getResources().getConfiguration().smallestScreenWidthDp >= 600;
-        if (isTablet && getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+        boolean chromeOsKeyboard = isChromeOsDevice()
+                && getResources().getConfiguration().keyboard == Configuration.KEYBOARD_QWERTY;
+        if (chromeOsKeyboard
+                && getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+            // Some ChromeOS convertibles report their fixed keyboard posture as a 270-degree
+            // display rotation. The portrait manifest lock then wins before the sensor can
+            // correct it. Scope the workaround to ChromeOS + physical QWERTY only, so phones,
+            // Android tablets and Bluetooth-keyboard devices keep their normal behaviour.
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE);
+            mChromeOsLandscapeOverride = true;
+            Log.i(TAG, "ChromeOS physical keyboard detected; using landscape layout");
+        } else if (isTablet && getRequestedOrientation() == ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
             setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_USER);
         }
+    }
+
+    private boolean isChromeOsDevice() {
+        // ARC is the Android compatibility layer used by ChromeOS. The ARCVM feature is
+        // included by newer ChromeOS releases; accepting both keeps this check model-agnostic.
+        return getPackageManager().hasSystemFeature("org.chromium.arc")
+                || getPackageManager().hasSystemFeature("org.chromium.arcvm");
     }
 
     @Override
     protected void onResume() {
         super.onResume();
         restoreRealDensity();
+        // Re-check after ChromeOS has finished reporting the attached keyboard/posture.
+        allowLandscapeOnTablets();
         // Register in the ViewManager activity stack (the TV LeanbackActivity does the same).
         // Without this the stack only tracks TV/Leanback activities, so the player's
         // startParentView() can't see a phone screen as its caller and falls back to Home.
         if (registersInViewStack()) {
             getViewManager().addTop(this);
         }
+    }
+
+    @Override
+    public void onConfigurationChanged(Configuration newConfig) {
+        super.onConfigurationChanged(newConfig);
+        // MotherActivity reapplies its TV density in onConfigurationChanged(). Restore the
+        // mobile density after that call as well; otherwise rotation/window changes can leave
+        // text and card images visibly smaller until the next activity resume.
+        restoreRealDensity();
+        Log.d(TAG, "Mobile density restored after configuration change: density="
+                + getResources().getDisplayMetrics().density + ", densityDpi="
+                + getResources().getDisplayMetrics().densityDpi + ", smallestWidthDp="
+                + newConfig.smallestScreenWidthDp);
+    }
+
+    @Override
+    protected void onStop() {
+        // Release SmartTubeMobile's orientation request when this app leaves the foreground.
+        // ChromeOS must be free to use its normal rotation for Chrome and other apps.
+        if (mChromeOsLandscapeOverride && isChromeOsDevice()) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED);
+            mChromeOsLandscapeOverride = false;
+            Log.i(TAG, "ChromeOS orientation override released when SmartTubeMobile stopped");
+        }
+        super.onStop();
     }
 
     /**
@@ -110,7 +157,11 @@ public abstract class MobileActivity extends MotherActivity {
 
     @SuppressWarnings("deprecation") // Undo MotherActivity's legacy TV DisplayMetrics override.
     protected void restoreRealDensity() {
-        DisplayMetrics real = Resources.getSystem().getDisplayMetrics();
+        // Resources.getSystem() can expose the ARC/ChromeOS baseline density rather than the
+        // current app display density. Read the actual display instead so sp/dp remain stable
+        // when ChromeOS changes posture, window size, or rotation.
+        DisplayMetrics real = new DisplayMetrics();
+        getWindowManager().getDefaultDisplay().getMetrics(real);
         DisplayMetrics dm = getResources().getDisplayMetrics();
         dm.density = real.density;
         dm.scaledDensity = real.scaledDensity;

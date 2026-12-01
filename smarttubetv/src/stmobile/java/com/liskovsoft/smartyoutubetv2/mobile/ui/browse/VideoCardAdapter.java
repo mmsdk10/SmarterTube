@@ -4,7 +4,9 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
+import android.widget.ProgressBar;
 import android.widget.TextView;
+import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
 import androidx.recyclerview.widget.RecyclerView;
@@ -12,9 +14,13 @@ import androidx.recyclerview.widget.RecyclerView;
 import com.bumptech.glide.Glide;
 import com.liskovsoft.smartyoutubetv2.common.app.models.data.Video;
 import com.liskovsoft.smartyoutubetv2.tv.R;
+import com.liskovsoft.sharedutils.helpers.DateHelper;
 
 import java.util.ArrayList;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
+import java.text.SimpleDateFormat;
 
 /**
  * Flat list of video cards. Used both for grid sections and (horizontally) inside shelves.
@@ -31,11 +37,20 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
     private final OnVideoAction mClick;
     private final OnVideoAction mLongClick;
     private final List<Video> mVideos = new ArrayList<>();
+    private final boolean mShowWatchProgress;
+    private int mSortMode = VideoSortHelper.DEFAULT;
+    private Video mLastSourceVideo;
 
     public VideoCardAdapter(int cardWidth, OnVideoAction click, OnVideoAction longClick) {
+        this(cardWidth, click, longClick, true);
+    }
+
+    public VideoCardAdapter(int cardWidth, OnVideoAction click, OnVideoAction longClick,
+                            boolean showWatchProgress) {
         mCardWidth = cardWidth;
         mClick = click;
         mLongClick = longClick;
+        mShowWatchProgress = showWatchProgress;
     }
 
     /**
@@ -57,7 +72,9 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         mVideos.clear();
         if (videos != null) {
             mVideos.addAll(videos);
+            mLastSourceVideo = videos.isEmpty() ? null : videos.get(videos.size() - 1);
         }
+        VideoSortHelper.sort(mVideos, mSortMode);
         int sharedCount = Math.min(oldCount, newCount);
         if (sharedCount > 0) {
             notifyItemRangeChanged(0, sharedCount);
@@ -81,12 +98,28 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         }
         int start = mVideos.size();
         mVideos.addAll(videos);
-        notifyItemRangeInserted(start, videos.size());
+        mLastSourceVideo = videos.get(videos.size() - 1);
+        if (mSortMode == VideoSortHelper.DEFAULT) {
+            notifyItemRangeInserted(start, videos.size());
+        } else {
+            VideoSortHelper.sort(mVideos, mSortMode);
+            notifyDataSetChanged();
+        }
+    }
+
+    public void setSortMode(int sortMode) {
+        if (mSortMode == sortMode) {
+            return;
+        }
+        mSortMode = sortMode;
+        VideoSortHelper.sort(mVideos, mSortMode);
+        notifyDataSetChanged();
     }
 
     public void clear() {
         int count = mVideos.size();
         mVideos.clear();
+        mLastSourceVideo = null;
         if (count > 0) {
             notifyItemRangeRemoved(0, count);
         }
@@ -105,7 +138,7 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
     }
 
     public Video getLast() {
-        return mVideos.isEmpty() ? null : mVideos.get(mVideos.size() - 1);
+        return mLastSourceVideo != null ? mLastSourceVideo : (mVideos.isEmpty() ? null : mVideos.get(mVideos.size() - 1));
     }
 
     @Override
@@ -140,6 +173,10 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         String author = video.getAuthor();
         holder.author.setText(author != null ? author : "");
 
+        String date = getDateLabel(video);
+        holder.date.setText(date != null ? date : "");
+        holder.date.setVisibility(TextUtils.isEmpty(date) ? View.GONE : View.VISIBLE);
+
         // Duration/length badge overlaid on the thumbnail (YouTube-style). video.badge holds
         // the duration text ("12:34") for normal videos and occasionally a label ("LIVE").
         // Explicit GONE branch matters: cards are recycled, so a badge-less video must clear
@@ -151,6 +188,8 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         } else {
             holder.duration.setVisibility(View.GONE);
         }
+
+        bindWatchStatus(holder, video);
 
         Glide.with(holder.itemView.getContext())
                 .load(video.getCardImageUrl())
@@ -169,12 +208,99 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         });
     }
 
+    private void bindWatchStatus(ViewHolder holder, Video video) {
+        if (!mShowWatchProgress || video == null || video.percentWatched < 0) {
+            holder.watchProgress.setVisibility(View.GONE);
+            holder.watchStatus.setVisibility(View.GONE);
+            return;
+        }
+
+        int percent = Math.max(0, Math.min(100, Math.round(video.percentWatched)));
+        holder.watchProgress.setProgress(percent);
+        holder.watchProgress.setVisibility(View.VISIBLE);
+
+        if (percent >= 100) {
+            holder.watchStatus.setText(R.string.mobile_video_watch_completed);
+        } else if (video.getDurationMs() > 0 && percent > 0) {
+            long positionMs = video.getPositionMs();
+            if (positionMs <= 0) {
+                positionMs = video.getDurationMs() * percent / 100L;
+            }
+            holder.watchStatus.setText(holder.itemView.getResources().getString(
+                    R.string.mobile_video_watch_progress,
+                    formatTime(positionMs), formatTime(video.getDurationMs())));
+        } else {
+            holder.watchStatus.setText(R.string.mobile_video_watch_started);
+        }
+        holder.watchStatus.setVisibility(View.VISIBLE);
+    }
+
+    private static String formatTime(long ms) {
+        long totalSeconds = Math.max(0, ms / 1_000L);
+        long hours = totalSeconds / 3_600L;
+        long minutes = (totalSeconds % 3_600L) / 60L;
+        long seconds = totalSeconds % 60L;
+        if (hours > 0) {
+            return String.format(Locale.ROOT, "%d:%02d:%02d", hours, minutes, seconds);
+        }
+        return String.format(Locale.ROOT, "%d:%02d", minutes, seconds);
+    }
+
+    private static String getDateLabel(Video video) {
+        if (video == null) {
+            return "";
+        }
+
+        if (video.mediaItem != null && video.mediaItem.getPublishedDate() > 0) {
+            return formatDateTime(video.mediaItem.getPublishedDate());
+        }
+
+        if (video.mediaItem != null && !TextUtils.isEmpty(video.mediaItem.getProductionDate())) {
+            String productionDate = video.mediaItem.getProductionDate();
+            // ISO dates are formatted for the user; relative YouTube labels are already readable.
+            if (productionDate.contains("-")) {
+                long parsedDate = DateHelper.toUnixTimeMs(productionDate);
+                if (parsedDate > 0) {
+                    return formatDateTime(parsedDate);
+                }
+            }
+            return productionDate;
+        }
+
+        // Some home/shelf responses only keep the date inside the combined subtitle:
+        // "Channel • 2 days ago • 1.2M views".
+        String subtitle = video.getSecondTitle() != null ? video.getSecondTitle().toString() : "";
+        String[] parts = subtitle.split("\\s*" + java.util.regex.Pattern.quote(Video.TERTIARY_TEXT_DELIM) + "\\s*");
+        for (String part : parts) {
+            String candidate = part.trim();
+            String lower = candidate.toLowerCase(Locale.ROOT);
+            if (lower.contains("ago") || lower.contains("since") || lower.contains("siden")
+                    || lower.contains("today") || lower.contains("yesterday")
+                    || lower.contains("i dag") || lower.contains("i går") || lower.contains("igår")
+                    || lower.matches(".*\\b(?:day|days|dag|dage|week|weeks|uge|uger|month|months|måned|måneder)\\b.*")) {
+                return candidate;
+            }
+        }
+
+        return "";
+    }
+
+    /** Shows the existing localized date including the exact local time when available. */
+    private static String formatDateTime(long timestamp) {
+        String date = DateHelper.toShortDate(timestamp, true, true, false);
+        String time = new SimpleDateFormat("HH:mm", Locale.getDefault()).format(new Date(timestamp));
+        return date + " " + time;
+    }
+
     public static class ViewHolder extends RecyclerView.ViewHolder {
         final View thumbFrame;
         final ImageView thumb;
         final TextView duration;
         final TextView title;
         final TextView author;
+        final TextView date;
+        final ProgressBar watchProgress;
+        final TextView watchStatus;
 
         ViewHolder(View itemView) {
             super(itemView);
@@ -183,6 +309,9 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
             duration = itemView.findViewById(R.id.card_duration);
             title = itemView.findViewById(R.id.card_title);
             author = itemView.findViewById(R.id.card_author);
+            date = itemView.findViewById(R.id.card_date);
+            watchProgress = itemView.findViewById(R.id.card_watch_progress);
+            watchStatus = itemView.findViewById(R.id.card_watch_status);
         }
     }
 }

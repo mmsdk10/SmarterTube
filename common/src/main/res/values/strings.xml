@@ -3,6 +3,10 @@
     <string name="header_home">Home</string>
     <string name="title_search">Search</string>
     <string name="header_subscriptions">Subscriptions</string>
+  <string name="header_unwatched_subscriptions">New uploads</string>
+  <string name="tablet_video_watch_completed">Watched</string>
+  <string name="tablet_video_watch_progress">Watched %1$s / %2$s</string>
+  <string name="tablet_video_watch_started">Started</string>
     <string name="header_history">History</string>
     <string name="header_music">Music</string>
     <string name="header_news">News</string>
@@ -563,7 +567,9 @@
     <string name="sort_by_relevance">Relevance</string>
     <string name="sort_by_views">View count</string>
     <string name="sort_by_date">Upload date</string>
+    <string name="sort_by_oldest_date">Oldest upload</string>
     <string name="sort_by_rating">Rating</string>
+    <string name="sorting_alphabetically_reverse">Alphabetical (Z–A)</string>
     <string name="clear_search_history">Clear search history</string>
     <string name="remove_from_search_history">Remove from search history</string>
     <string name="remove_from_subscriptions">Hide</string>

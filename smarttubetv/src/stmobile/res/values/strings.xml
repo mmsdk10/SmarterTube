@@ -16,6 +16,7 @@
     <string name="mobile_search_voice">Voice search</string>
     <string name="mobile_search_voice_prompt">Speak to search</string>
     <string name="mobile_search_voice_unavailable">Voice search isn\'t available on this device.</string>
+    <string name="mobile_search_filters">Search filters and sorting</string>
 
     <!-- About screen -->
     <string name="mobile_about_title">About SmarterTube</string>
@@ -58,5 +59,8 @@
     <string name="mobile_uploads_summary_title">New uploads</string>
     <string name="mobile_uploads_summary_text">%1$d new video(s) from your subscriptions</string>
     <string name="mobile_uploads_new_video">New video</string>
+    <string name="mobile_video_watch_completed">Watched</string>
+    <string name="mobile_video_watch_progress">Watched %1$s / %2$s</string>
+    <string name="mobile_video_watch_started">Started</string>
 
 </resources>

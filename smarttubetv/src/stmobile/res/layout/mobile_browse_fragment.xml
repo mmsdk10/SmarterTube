@@ -55,6 +55,16 @@
                 android:contentDescription="@string/mobile_search_hint"
                 android:background="?android:attr/selectableItemBackground" />
 
+            <ImageView
+                android:id="@+id/btn_sort"
+                android:layout_width="48dp"
+                android:layout_height="56dp"
+                android:padding="14dp"
+                android:src="@android:drawable/ic_menu_sort_by_size"
+                android:tint="@color/mobile_text_primary"
+                android:contentDescription="@string/search_sorting"
+                android:background="?android:attr/selectableItemBackground" />
+
             <!--
                 Account switcher. Mirrors SmartTube TV's title-bar account orb: shows the
                 signed-in account's circular avatar; tap cycles accounts, long-press opens
