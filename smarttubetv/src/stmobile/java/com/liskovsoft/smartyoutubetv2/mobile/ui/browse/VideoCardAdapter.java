@@ -9,6 +9,7 @@ import android.widget.TextView;
 import android.text.TextUtils;
 
 import androidx.annotation.NonNull;
+import androidx.recyclerview.widget.DiffUtil;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.bumptech.glide.Glide;
@@ -97,13 +98,15 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
             return;
         }
         int start = mVideos.size();
+        List<Video> oldVideos = mSortMode == VideoSortHelper.DEFAULT
+                ? null : new ArrayList<>(mVideos);
         mVideos.addAll(videos);
         mLastSourceVideo = videos.get(videos.size() - 1);
         if (mSortMode == VideoSortHelper.DEFAULT) {
             notifyItemRangeInserted(start, videos.size());
         } else {
             VideoSortHelper.sort(mVideos, mSortMode);
-            notifyDataSetChanged();
+            dispatchListDiff(oldVideos);
         }
     }
 
@@ -112,8 +115,45 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
             return;
         }
         mSortMode = sortMode;
+        List<Video> oldVideos = new ArrayList<>(mVideos);
         VideoSortHelper.sort(mVideos, mSortMode);
-        notifyDataSetChanged();
+        dispatchListDiff(oldVideos);
+    }
+
+    private void dispatchListDiff(List<Video> oldVideos) {
+        DiffUtil.DiffResult diff = DiffUtil.calculateDiff(new DiffUtil.Callback() {
+            @Override
+            public int getOldListSize() {
+                return oldVideos.size();
+            }
+
+            @Override
+            public int getNewListSize() {
+                return mVideos.size();
+            }
+
+            @Override
+            public boolean areItemsTheSame(int oldItemPosition, int newItemPosition) {
+                Video oldVideo = oldVideos.get(oldItemPosition);
+                Video newVideo = mVideos.get(newItemPosition);
+                if (oldVideo == newVideo) {
+                    return true;
+                }
+                if (oldVideo == null || newVideo == null) {
+                    return false;
+                }
+                if (oldVideo.videoId != null || newVideo.videoId != null) {
+                    return TextUtils.equals(oldVideo.videoId, newVideo.videoId);
+                }
+                return oldVideo.getId() == newVideo.getId();
+            }
+
+            @Override
+            public boolean areContentsTheSame(int oldItemPosition, int newItemPosition) {
+                return oldVideos.get(oldItemPosition) == mVideos.get(newItemPosition);
+            }
+        });
+        diff.dispatchUpdatesTo(this);
     }
 
     public void clear() {
@@ -174,7 +214,7 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         holder.author.setText(author != null ? author : "");
 
         String date = getDateLabel(video);
-        holder.date.setText(date != null ? date : "");
+        holder.date.setText(date);
         holder.date.setVisibility(TextUtils.isEmpty(date) ? View.GONE : View.VISIBLE);
 
         // Duration/length badge overlaid on the thumbnail (YouTube-style). video.badge holds
@@ -219,7 +259,7 @@ public class VideoCardAdapter extends RecyclerView.Adapter<VideoCardAdapter.View
         holder.watchProgress.setProgress(percent);
         holder.watchProgress.setVisibility(View.VISIBLE);
 
-        if (percent >= 100) {
+        if (percent == 100) {
             holder.watchStatus.setText(R.string.mobile_video_watch_completed);
         } else if (video.getDurationMs() > 0 && percent > 0) {
             long positionMs = video.getPositionMs();

@@ -583,7 +583,7 @@
   <string name="search_sorting">Sortér efter</string>
   <string name="sort_by_relevance">Relevans</string>
   <string name="sort_by_views">Visninger</string>
-  <string name="sort_by_date">Dato for upload</string>
+  <string name="sort_by_date">Nyeste upload</string>
   <string name="sort_by_oldest_date">Ældste upload</string>
   <string name="sort_by_rating">Bedømmelse</string>
   <string name="sorting_alphabetically_reverse">Alfabetisk (Z–A)</string>

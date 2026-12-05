@@ -46,11 +46,6 @@ public class ShelfAdapter extends RecyclerView.Adapter<ShelfAdapter.ViewHolder> 
     private int mSortMode = VideoSortHelper.DEFAULT;
 
     public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
-                        VideoCardAdapter.OnVideoAction longClick, OnShelfScrollEnd scrollEnd) {
-        this(cardWidth, click, longClick, scrollEnd, true);
-    }
-
-    public ShelfAdapter(int cardWidth, VideoCardAdapter.OnVideoAction click,
                         VideoCardAdapter.OnVideoAction longClick, OnShelfScrollEnd scrollEnd,
                         boolean showWatchProgress) {
         mCardWidth = cardWidth;
