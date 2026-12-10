@@ -310,9 +310,10 @@ public class MobileBrowseFragment extends Fragment implements BrowseView, MediaS
         boolean useLargeScreenLayout = isLargeScreenLayout();
         boolean useHomeGrid = useLargeScreenLayout
                 && section.getId() == MediaGroup.TYPE_HOME;
+        // Keep New uploads identical to the tablet/TV presentation: a vertical grid with
+        // as many rows as fit on screen. Channel uploads remain shelves on phones.
         boolean useMobileShelf = !useLargeScreenLayout
-                && (section.getId() == MediaGroup.TYPE_CHANNEL_UPLOADS
-                || section.getId() == MediaGroup.TYPE_UNWATCHED_SUBSCRIPTIONS);
+                && section.getId() == MediaGroup.TYPE_CHANNEL_UPLOADS;
         int contentType = useHomeGrid
                 ? BrowseSection.TYPE_GRID
                 : useMobileShelf ? BrowseSection.TYPE_ROW : section.getType();
